@@ -1,0 +1,20 @@
+[
+  {
+    "board": "feather_esp32_v2",
+    "wippersnapper_boards_id": "feather-esp32-v2",
+    "chip": "esp32",
+    "flash_baud": 921600,
+    "read_baud": 115200,
+    "auto_reset": true,
+    "location": { "hub": "1-1", "port": 2 },
+    "firmware_dir": "/home/pi/firmware/feather_esp32_v2",
+    "api_tests": ["checkin/", "pwm/"],
+    "system_tests": ["provisioning/", "network/", "mqtt/"],
+    "skip_tests": [],
+    "probes": {
+      "pwm_input": { "type": "siglent_scpi", "host": "192.168.1.131", "port": 5025,
+                     "pin_map": { "D21": "C1" }, "threshold_v": 1.65 }
+    },
+    "_comment": "Bridge DUT (mcu-feather-esp32-v2-usbip-s31) with the Siglent SDS824X HD's C1 probe on D21 (Brent's PWM test pin) and ground to the Feather's GND. The scope probe needs hil_power_bridge's plugin (-p hil_power_bridge.pytest_plugin); it restores the scope's timebase/trigger on close. test_pwm.py::test_duty_update_timing skips with it (no host-clock edge timestamps). rpi-hil006 reaches the scope over SCPI (checked 2026-12-02)."
+  }
+]

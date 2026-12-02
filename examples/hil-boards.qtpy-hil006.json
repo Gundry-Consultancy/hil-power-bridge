@@ -1,0 +1,18 @@
+[
+  {
+    "board": "qtpy_esp32s3_n4r2",
+    "wippersnapper_boards_id": "qtpy-esp32s3-n4r2",
+    "chip": "esp32s3",
+    "flash_baud": 921600,
+    "read_baud": 115200,
+    "auto_reset": false,
+    "location": { "hub": "1-1.2.1", "port": 1 },
+    "firmware_dir": "/home/pi/firmware/qtpy_esp32s3_n4r2",
+    "api_tests": ["checkin/", "mqtt_buffers/", "sleep/", "i2c/", "uart/"],
+    "system_tests": ["provisioning/", "network/", "mqtt/"],
+    "skip_tests": [],
+    "probes": {
+      "uart_sensor": { "type": "pms5003", "pin_rx": "D16", "pin_tx": "D5" }
+    }
+  }
+]

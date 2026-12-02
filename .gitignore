@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+# real maps/boards with tokens or live paths stay local
+power-map.json
+hil-boards.generated.json
+topo.yaml

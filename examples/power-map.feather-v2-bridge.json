@@ -1,0 +1,26 @@
+{
+  "_comment": "Feather ESP32 V2 (CH9102 1a86:55d4, serial 5A6C041464) on S31 bridge d07a04 (usbip-bridge-s31, 192.168.1.147) hub port 1-1.2, received on rpi-hil006 over USB/IP. Controller device id mcu-feather-esp32-v2-usbip-s31 (registered 2026-11-26). Power is the bridge's own hub-port power; nothing on rpi-hil006's hubs is switched.",
+  "backends": {
+    "bridge:usbip-bridge-s31": {
+      "type": "esp_bridge",
+      "url": "http://192.168.1.147",
+      "token_env": "HIL_BRIDGE_TOKEN_S31",
+      "usbip_reattach": true,
+      "enum_timeout_s": 20
+    }
+  },
+  "targets": [
+    {
+      "id": "mcu-feather-esp32-v2-usbip-s31",
+      "usb_path": "1-1.2",
+      "backend": "bridge:usbip-bridge-s31",
+      "serial_port": "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5A6C041464-if00"
+    }
+  ],
+  "defaults": {
+    "off_s": 2.0,
+    "verify_hub_exists": false,
+    "reserved_i2c": ["0x20"]
+  },
+  "_reattach_note": "A bridge power cycle drops the USB/IP attachment on rpi-hil006; usbip_reattach makes on() wait for the bridge to list 1-1.2 again and run `sudo -n usbip attach -r 192.168.1.147 -b 1-1.2`. The serial_port by-id path stays stable across re-attaches."
+}

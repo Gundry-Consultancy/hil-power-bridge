@@ -1,0 +1,40 @@
+{
+  "_comment": "EXAMPLE ONLY. Channels/paths come from the Jul-1 run/topology.yaml copy, and the live by-path listing on rpi-hil006 (2026-11-26) already disagrees for some ports. Regenerate from the live controller before any run: curl -s -H \"Authorization: Bearer $HIL_API_TOKEN\" $HIL_API_BASE/v1/topology/export > topo.yaml && python -m hil_power_bridge.from_topology topo.yaml --host rpi-hil006 --out power-map.json",
+  "backends": {
+    "solenoid:rpi-hil006": {
+      "type": "solenoid",
+      "cli": "/opt/hil/solenoid_hub_cli.py",
+      "python": "python3",
+      "off_hold_s": 1.0,
+      "presses": 2,
+      "post_off_s": 0.5
+    },
+    "bridge:usbip-s31-d19bee": {
+      "type": "esp_bridge",
+      "url": "http://usbip-s31-d19bee.local",
+      "token_env": "HIL_BRIDGE_TOKEN_S31"
+    }
+  },
+  "_no_uhubctl_on_this_host": "Deliberately NO uhubctl backend and NO uhubctl_passthrough on rpi-hil006: its only ppps hub is the VIA 2109 at 1-1, whose port 2 feeds EVERY DUT, and the vhci hubs 3/4 also claim ppps (switching them drops USB/IP attachments).",
+  "targets": [
+    {
+      "id": "mcu-qtpy-esp32s3-n4r2-hil006",
+      "usb_path": "1-1.2.1.1",
+      "backend": "solenoid:rpi-hil006",
+      "channel": 0,
+      "serial_port": "/dev/serial/by-path/platform-fd500000.pcie-pci-0000:01:00.0-usb-0:1.2.1.1:1.0"
+    }
+  ],
+  "defaults": {
+    "off_s": 2.0,
+    "verify_hub_exists": true,
+    "reserved_i2c": ["0x20"]
+  },
+  "uart_emulator_disabled_example": {
+    "type": "pms5003",
+    "port": "/dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_<serial>-if00-port0",
+    "baud": 9600,
+    "period_s": 1.0,
+    "values": {"pm10_standard": 3, "pm25_standard": 5, "pm100_standard": 7}
+  }
+}

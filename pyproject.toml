@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hil-power-bridge"
+version = "0.1.0"
+description = "Agnostic DUT power control + hooks for Brent's WipperSnapper HIL harness"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+yaml = ["pyyaml"]
+uart = ["pyserial"]
+test = ["pytest>=7", "pyyaml"]
+
+# No pytest11 entry point on purpose: load explicitly with
+#   -p hil_power_bridge.pytest_plugin
+
+[project.scripts]
+hil-power = "hil_power_bridge.__main__:main"
+hil-power-uhubctl = "hil_power_bridge.shim:main"
+
+[tool.setuptools]
+packages = ["hil_power_bridge"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

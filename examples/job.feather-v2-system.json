@@ -1,0 +1,72 @@
+{
+  "_comment": "pytest-suite job (SYSTEM suite: provisioning, network, mqtt): Brent's HIL harness (fork branch hil/brent-harness-on-v2) against the Feather ESP32 V2 on S31 bridge .147 port 1-1.2, pytest on rpi-hil006. Secrets (HIL_IO_*, HIL_WIFI_*) are added at submit time, never stored here. Prereqs on rpi-hil006: ~/ProtoMQ (hil-work, protos from ~/Wippersnapper_Protobuf api-v2), ~/Wippersnapper_Boards, mklittlefs, ~/hil-power-bridge, and the WS_HIL_BUILD firmware in ~/firmware/feather_esp32_v2.",
+  "target": {
+    "device": {
+      "id": "mcu-feather-esp32-v2-usbip-s31"
+    },
+    "pool": "bridge-uat"
+  },
+  "script": "pytest-suite",
+  "payload": {
+    "kind": "git-source",
+    "source": {
+      "repo": "https://github.com/tyeth/adafruit-Adafruit_Wippersnapper_Arduino.git",
+      "ref": "hil/brent-harness-on-v2",
+      "shallow": true,
+      "submodules": false,
+      "setup": [
+        "bash",
+        "-lc",
+        "set -e; test -x /home/pi/hil-venv/bin/python || python3 -m venv --system-site-packages /home/pi/hil-venv; /home/pi/hil-venv/bin/pip install -q -r hil/requirements.txt esptool -e /home/pi/hil-power-bridge; rm -rf /home/pi/hil-logs/feather-v2 && mkdir -p /home/pi/hil-logs/feather-v2; sudo -n usbip attach -r 192.168.1.147 -b 1-1.2 2>&1 | grep -v -i already || true"
+      ]
+    }
+  },
+  "params": {
+    "entry": "/home/pi/hil-venv/bin/python",
+    "args": [
+      "-m",
+      "pytest",
+      "hil/firmware",
+      "--rootdir",
+      "hil",
+      "--suite",
+      "system",
+      "--boards",
+      "/home/pi/hil-power-bridge/examples/hil-boards.feather-v2-bridge.json",
+      "--board",
+      "feather_esp32_v2",
+      "--firmware-dir",
+      "/home/pi/firmware/feather_esp32_v2",
+      "-p",
+      "hil_power_bridge.pytest_plugin",
+      "--power-map",
+      "/home/pi/hil-power-bridge/examples/power-map.feather-v2-bridge.json",
+      "--serial-log-dir",
+      "/home/pi/hil-logs/feather-v2",
+      "--junitxml",
+      "/home/pi/hil-logs/feather-v2/junit-system.xml",
+      "--timeout=900",
+      "-p",
+      "no:cacheprovider",
+      "-v",
+      "-rs"
+    ],
+    "extra_env": {
+      "HIL_PROTOMQ_HOST": "192.168.1.204",
+      "HIL_PROTOMQ_PORT": "1884",
+      "HIL_PROTOMQ_HTTP_PORT": "5173",
+      "HIL_PROTOMQ_DIR": "/home/pi/ProtoMQ",
+      "HIL_WS_PROTOBUF_DIR": "/home/pi/Wippersnapper_Protobuf",
+      "HIL_WS_BOARDS_DIR": "/home/pi/Wippersnapper_Boards",
+      "PATH": "/home/pi/hil-venv/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    },
+    "collect_artifacts": [
+      "/home/pi/hil-logs/feather-v2/*"
+    ]
+  },
+  "timeouts": {
+    "total_s": 5400,
+    "deploy_s": 1200,
+    "run_s": 4200
+  }
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "board": "feather_esp32_v2",
+    "wippersnapper_boards_id": "feather-esp32-v2",
+    "chip": "esp32",
+    "flash_baud": 921600,
+    "read_baud": 115200,
+    "auto_reset": true,
+    "location": { "hub": "1-1", "port": 2 },
+    "firmware_dir": "/home/pi/firmware/feather_esp32_v2",
+    "api_tests": ["checkin/"],
+    "system_tests": ["provisioning/", "network/", "mqtt/"],
+    "skip_tests": [],
+    "probes": {},
+    "_comment": "Bridge DUT (mcu-feather-esp32-v2-usbip-s31, S31 bridge port 1-1.2). location mirrors the bridge-side port so the power map's serial_port override (usb_path 1-1.2) matches it. No Pi-side wiring yet, so only the basic suites are listed and every probe-dependent test skips."
+  }
+]
