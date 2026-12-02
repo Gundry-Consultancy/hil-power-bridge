@@ -60,7 +60,7 @@ general probe (`hil_power_bridge.pulse`). Each backend implements one primitive,
 | `serial_pulsein` | MCU running `firmware/pulse_counter` (Arduino ISR or CircuitPython PulseIn) | digital | 20k edges/s (`max_edge_hz`) | no | `port` |
 | `sump` | any SUMP/OLS LA: Bus Pirate 5/6/7 (SUMP binmode, 2nd CDC), RP2 SUMP firmwares, ESP32 sniffers | digital (+decode) | device's max rate (metadata) | no | `port`, `profile` |
 | `sigrok` | any sigrok-cli device, e.g. 24 MHz 8-ch fx2lafw | digital (+decode) | `samplerate_hz` (4 MHz) | no | `driver` |
-| `esp_usbip_bridge` | bridge's virtual "ESP Perfetto Logic Analyzer" (CAFE:4001, usbip-attached) | digital (+decode) | 80 MHz | no | found by VID:PID; `gpio_map` |
+| `esp_usbip_bridge` | bridge's virtual "ESP Perfetto Logic Analyzer" (CAFE:4001, usbip-attached) | digital (+decode) | 80 MHz | no | `url`: reads `features.logic_analyzer` (vid_pid, busid, rate) from `/api/capabilities`; else found by VID:PID; `gpio_map` |
 | `p4hil` | the same analyser on a P4HIL, plus esp-harness `GPIO:READ?` for level | digital (+decode) | 80 MHz | no | `scpi_port`, `scpi_pins` |
 | `siglent_scpi` | Siglent SDS824X HD over SCPI :5025 | digital + analog (+decode) | 2 GSa/s, 200 MHz bw | no | `host` |
 | `wch_metro` | reserved: WCH Metro (USB / Ethernet / logic capture / DUT manipulation) | | | | |

@@ -421,3 +421,43 @@ def test_require_skips_an_incapable_probe():
     with pytest.raises(pytest.skip.Exception, match="needs 10,000/s"):
         require(p, 5_000)
     require(object(), 5_000)   # Brent's own class: assumed capable
+
+
+# --- bridge capabilities discovery --------------------------------------------
+import io
+import json as _json
+
+
+def _caps_opener(features):
+    def opener(url, timeout):
+        assert url == "http://bridge.test/api/capabilities"
+        return io.BytesIO(_json.dumps({"api_version": "1.0", "features": features}).encode())
+    return opener
+
+
+def test_bridge_capabilities_give_vid_pid_busid_and_rate():
+    feature = {"version": 1, "protocol": "sump", "max_rate_hz": 80_000_000,
+               "channels": 16, "default_gpios": [38, 39, 40, 42],
+               "usbip_busid": "2-1", "vid_pid": "cafe:4001"}
+    fake = FakePerfetto(duty=0.25, period_us=200.0, ch=0)
+    ports = lambda: [type("P", (), {"vid": 0xCAFE, "pid": 0x4001,
+                                    "serial_number": "s", "device": "/dev/ttyACM3"})()]
+    b = UsbipBridgeBackend({"url": "http://bridge.test"}, serial_factory=fake,
+                           list_ports=ports, opener=_caps_opener({"logic_analyzer": feature}))
+    duty, _ = PulseProbe(b, {"D21": 0}).measure("D21", periods=20)
+    assert b.port == "/dev/ttyACM3" and b.feature["default_gpios"] == [38, 39, 40, 42]
+    assert duty == pytest.approx(0.25, abs=0.01)
+
+
+def test_bridge_without_the_feature_says_so():
+    b = UsbipBridgeBackend({"url": "http://bridge.test"}, list_ports=lambda: [],
+                           opener=_caps_opener({"serial_capture": {"version": 1}}))
+    with pytest.raises(PulseProbeError, match="no logic_analyzer feature"):
+        b._open()
+
+
+def test_missing_analyser_hint_uses_the_advertised_busid():
+    b = UsbipBridgeBackend({"url": "http://bridge.test"}, list_ports=lambda: [],
+                           opener=_caps_opener({"logic_analyzer": {"usbip_busid": "2-3"}}))
+    with pytest.raises(PulseProbeError, match=r"-b 2-3"):
+        b._open()
