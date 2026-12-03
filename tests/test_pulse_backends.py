@@ -541,3 +541,41 @@ def test_short_read_drains_and_resets_before_failing():
         b.capture(0, 0.5, 10_000)
     assert fake.writes[-1] == bytes(5)       # reset sent
     assert fake.out == b""                   # the late tail was drained
+
+
+# --- vanished port ---------------------------------------------------------
+class VanishingPerfetto(FakePerfetto):
+    """Works until vanish(); then every read raises, as pyserial does once
+    the usbip link is reset by the peer."""
+
+    def __init__(self, error, **kw):
+        super().__init__(**kw)
+        self.error, self.gone, self.closed = error, False, False
+
+    def read(self, n):
+        if self.gone:
+            raise self.error
+        return super().read(n)
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.mark.parametrize("error", [OSError(104, "Connection reset by peer"),
+                                   __import__("serial").PortNotOpenError()])
+def test_vanished_port_is_a_probe_error_and_reopens(error):
+    fake = VanishingPerfetto(error, duty=0.5, period_us=200.0, ch=0)
+    opens = []
+
+    def factory(port, baud, timeout):
+        opens.append(port)
+        return fake
+    b = SumpBackend({"port": "/dev/x"}, serial_factory=factory)
+    b.level(0)
+    fake.gone = True
+    with pytest.raises(PulseProbeError, match="went away mid-capture"):
+        b.level(0)
+    assert fake.closed and b._ser is None
+    fake.gone, fake.out = False, b""
+    b.level(0)                    # reopened on the next call
+    assert len(opens) == 2

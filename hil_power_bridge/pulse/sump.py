@@ -223,6 +223,23 @@ class SumpBackend:
         return self._ser
 
     def _run(self, window_s):
+        """One capture. A port that vanished mid-run (a bridge rebooted and
+        its usbip link reset, a board unplugged) is a probe error, and the
+        dead port is dropped so the next call reopens it."""
+        try:
+            return self._run_once(window_s)
+        except OSError as e:   # pyserial's SerialException / PortNotOpenError
+            dead = self._ser
+            self._ser = None
+            try:
+                if dead is not None:
+                    dead.close()
+            except Exception:  # pylint: disable=broad-except
+                pass
+            fail(f"SUMP {self.port}: the port went away mid-capture "
+                 f"({type(e).__name__}: {e}); reattach it and retry")
+
+    def _run_once(self, window_s):
         ser = self._serial()
         esp = self.profile == "esp_perfetto"
         divider, rate, samples = plan(
