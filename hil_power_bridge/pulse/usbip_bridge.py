@@ -40,6 +40,10 @@ from .sump import SumpBackend
 
 VID, PID = 0xCAFE, 0x4001
 DEFAULT_BUSID = "2-1"
+# USB/IP CDC over Wi-Fi moved 10-25 KiB/s on the S31 (2026-12-03); budget
+# the read timeout at the slow end ("link_bytes_per_s" overrides, e.g. lower
+# over Tailscale), so a full 56 KB capture gets ~7 s plus slack
+USBIP_LINK_BYTES_PER_S = 8 * 1024
 
 
 def logic_analyzer_feature(url, opener=urllib.request.urlopen, timeout_s=5.0):
@@ -72,10 +76,12 @@ def find_port(vid=VID, pid=PID, serial_number=None, list_ports=None,
              if p.vid == vid and p.pid == pid
              and (serial_number is None or p.serial_number == serial_number)]
     if not found:
-        where = f"{bridge} " if bridge else ""
+        import urllib.parse
+        host = (urllib.parse.urlparse(bridge).hostname or bridge) if bridge \
+            else "<bridge>"
         fail(f"no USB device {vid:04x}:{pid:04x} on this host: attach the "
-             f"{where}bridge's logic analyser with usbip first "
-             f"(usbip attach -r <bridge> -b {busid})")
+             f"bridge's logic analyser with usbip first "
+             f"(usbip attach -r {host} -b {busid})")
     if len(found) > 1:
         fail(f"{len(found)} devices {vid:04x}:{pid:04x}; set 'serial_number' "
              f"or 'port': {[p.device for p in found]}")
@@ -86,7 +92,9 @@ class UsbipBridgeBackend(SumpBackend):
     def __init__(self, config, serial_factory=None, list_ports=None,
                  opener=urllib.request.urlopen):
         super().__init__({**config, "port": config.get("port") or "auto",
-                          "profile": config.get("profile", "esp_perfetto")},
+                          "profile": config.get("profile", "esp_perfetto"),
+                          "link_bytes_per_s": config.get(
+                              "link_bytes_per_s", USBIP_LINK_BYTES_PER_S)},
                          serial_factory=serial_factory)
         self._explicit = config.get("port")
         self._serial_number = config.get("serial_number")

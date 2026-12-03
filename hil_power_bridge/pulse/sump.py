@@ -12,7 +12,10 @@ read from the device's metadata when it reports them, else 1 MHz / 32768),
 
 Only 8 channels (group 0) are captured; a channel is 0-7, "D0"-"D7" or
 "CH0"-"CH7". Captures trigger immediately (mask 0), so a window fits in
-``depth`` samples at the highest rate that does.
+``depth`` samples at the highest rate that does. The read timeout is the
+capture time + the bytes over "link_bytes_per_s" (when set: e.g. USB/IP
+over Wi-Fi) + "timeout_s"; a short read resets the device and drains what
+it still sends, so the next capture can't start on stale bytes.
 
 Profiles ("profile": "ols" | "esp_perfetto", auto-detected):
 - ols: the OLS spec. Divider base 100 MHz, newest sample first, one byte a
@@ -31,6 +34,7 @@ from __future__ import annotations
 import logging
 import re
 import struct
+import time
 
 from .base import Capture, edges_from_samples, fail
 
@@ -125,6 +129,10 @@ class SumpBackend:
             fail("sump pwm_input probe needs a 'port'")
         self.baud = int(config.get("baud", 115200))
         self.timeout_s = float(config.get("timeout_s", 3.0))
+        # throughput of the link the samples come over, for the read
+        # timeout: None = a local serial port, fast enough not to matter
+        link = config.get("link_bytes_per_s")
+        self.link_bytes_per_s = float(link) if link else None
         self.clock_hz = config.get("clock_hz")
         self.max_rate_hz = config.get("max_rate_hz")
         self.depth = config.get("depth")
@@ -231,14 +239,33 @@ class SumpBackend:
         ser.write(long_cmd(TRIG_CONFIG, TRIG_START))
         ser.write(bytes([RUN]))
         need = data_bytes(samples, self.width)
-        ser.timeout = samples / rate + self.timeout_s
+        # capture time + transfer time at the link's throughput + slack
+        transfer_s = need / self.link_bytes_per_s if self.link_bytes_per_s else 0
+        ser.timeout = samples / rate + transfer_s + self.timeout_s
         data = ser.read(need)
         ser.timeout = self.timeout_s
         if len(data) < need:
+            self._drain()
             fail(f"SUMP {self.port}: {len(data)} of {need} bytes "
-                 f"({samples} samples)")
+                 f"({samples} samples) within {samples / rate + transfer_s + self.timeout_s:.1f}s"
+                 + (f" at {self.link_bytes_per_s / 1024:g} KiB/s" if self.link_bytes_per_s else ""))
         # OLS sends the newest sample first; esp-perfetto-logic the oldest
         return unpack(data, self.width, samples, newest_first=not esp), 1e6 / rate
+
+    def _drain(self, quiet_s=0.5, limit_s=30.0):
+        """After a short read, reset the device and discard what it still
+        sends, so the next capture doesn't start on a stale tail."""
+        ser = self._ser
+        try:
+            ser.write(bytes([RESET] * 5))
+            ser.timeout = quiet_s
+            deadline = time.monotonic() + limit_s
+            while time.monotonic() < deadline and ser.read(4096):
+                pass
+        except Exception:  # pylint: disable=broad-except
+            pass
+        finally:
+            ser.timeout = self.timeout_s
 
     def capture(self, ch, window_s, max_edges):
         samples, period_us = self._run(window_s)

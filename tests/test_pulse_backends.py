@@ -495,3 +495,49 @@ def test_bridge_capability_max_samples_caps_depth():
                            list_ports=ports, opener=_caps_opener({"logic_analyzer": feature}))
     b.level(0)
     assert b.depth == 8192 and fake.ext <= 8192
+
+
+# --- read timeout over slow links --------------------------------------------
+class TimedPerfetto(FakePerfetto):
+    """Records the timeout each read ran with; can cut a capture short."""
+
+    def __init__(self, cut_to=None, **kw):
+        super().__init__(**kw)
+        self.read_timeouts, self.cut_to = [], cut_to
+
+    def read(self, n):
+        self.read_timeouts.append((n, self.timeout))
+        if self.cut_to is not None and n > 4096:   # the capture, not metadata
+            out, self.cut_to = self.out[:self.cut_to], None
+            self.out = self.out[len(out):]      # the rest arrives "late"
+            return out
+        return super().read(n)
+
+
+def _bridge(fake, **cfg):
+    ports = lambda: [type("P", (), {"vid": 0xCAFE, "pid": 0x4001,
+                                    "serial_number": "s", "device": "/dev/ttyACM3"})()]
+    feature = {"usbip_busid": "2-1", "vid_pid": "cafe:4001", "max_samples": 112640}
+    return UsbipBridgeBackend({"url": "http://bridge.test", **cfg}, serial_factory=fake,
+                              list_ports=ports, opener=_caps_opener({"logic_analyzer": feature}))
+
+
+def test_read_timeout_budgets_transfer_at_link_speed():
+    fake = TimedPerfetto(duty=0.5, period_us=200.0, ch=0)
+    b = _bridge(fake)                        # default 8 KiB/s for USB/IP
+    b.capture(0, 0.5, 10_000)
+    n, timeout = fake.read_timeouts[-1]
+    assert 50_000 < n <= 56320                # up to 112640 4-bit samples
+    assert timeout >= n / (8 * 1024) + b.timeout_s     # >= ~9.9 s
+    fast = TimedPerfetto(duty=0.5, period_us=200.0, ch=0)
+    _bridge(fast, link_bytes_per_s=1e9).capture(0, 0.5, 10_000)
+    assert fast.read_timeouts[-1][1] < timeout
+
+
+def test_short_read_drains_and_resets_before_failing():
+    fake = TimedPerfetto(cut_to=1000, duty=0.5, period_us=200.0, ch=0)
+    b = _bridge(fake)
+    with pytest.raises(PulseProbeError, match=r"1000 of \d+ bytes .* at 8 KiB/s"):
+        b.capture(0, 0.5, 10_000)
+    assert fake.writes[-1] == bytes(5)       # reset sent
+    assert fake.out == b""                   # the late tail was drained

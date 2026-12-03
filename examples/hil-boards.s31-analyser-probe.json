@@ -1,14 +1,12 @@
 {
-  "_status": "NOT USABLE YET (2026-12-03): S31 captures over ~32k samples come back with stale data at the end of each DMA frame (and an earlier ~1 KB zero gap made measure() fail 3/3 with 'missed edges'). Until tyeth/esp-usbip-bridge#7 fixes it and advertises features.logic_analyzer.max_samples, don't trust captures over ~16k samples: SUMP 0x21 reports ~16 MB free PSRAM, not the real ceiling, hence the explicit depth here. Notes: s31-logic-analyzer.md in the shared notes folder.",
-  "_comment": "pwm_input probe example: the S31 bridge's virtual logic analyser (tyeth/esp-usbip-bridge#7) on usbip-s31-d19c04 (192.168.1.134, Wi-Fi), its D3 = GPIO48 on the DUT's PWM net A0, also probed by the Siglent's C1. Checked 2026-12-03: analyser 5.00 kHz / 58.2%, scope 58.0%. depth capped at 16384 samples (see _status): over Wi-Fi USB/IP it moves ~20 KiB/s, so a 4-bit capture of 16384 samples (8 KiB) takes ~0.4 s. Attach first on the pytest host: usbip attach -r 192.168.1.134 -b 2-1. Merge the probe into the DUT's board entry.",
+  "_comment": "pwm_input probe example: the S31 bridge's virtual logic analyser (tyeth/esp-usbip-bridge#7, image uat-s31-21-gb67fd2f) on usbip-s31-d19c04 (192.168.1.134, Wi-Fi). Its D3 = GPIO48 is on the DUT's PWM net A0, which the Siglent's C1 also probes. Checked 2026-12-03: this probe measured 4999.85-4999.94 Hz at 57.86-57.89% over 3x200 periods, scope 5.00 kHz / 57.9%. Depth comes from the bridge's /api/capabilities max_samples (112640 4-bit samples = 56320 bytes). The read timeout budgets transfer at 8 KiB/s (USB/IP over Wi-Fi moves 10-25 KiB/s), so a full capture gets ~7 s plus timeout_s. Lower link_bytes_per_s over Tailscale. Attach first on the pytest host: usbip attach -r 192.168.1.134 -b 2-1. Merge the probe into the DUT's board entry.",
   "probes": {
     "pwm_input": {
       "type": "esp_usbip_bridge",
       "url": "http://192.168.1.134",
       "pin_map": {
         "A0": "D3"
-      },
-      "depth": 16384
+      }
     }
   }
 }
