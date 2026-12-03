@@ -1,4 +1,5 @@
 {
+  "_status": "NOT USABLE YET (2026-12-03): with depth 65536 the probe's measure() failed 3/3 with 'missed edges' from a repeatable S31 PARLIO DMA artefact (a ~1 KB zero-filled gap at a fixed buffer offset); being fixed on tyeth/esp-usbip-bridge#7. Remove this line once captures are clean at the probe's rates and depths.",
   "_comment": "pwm_input probe example: the S31 bridge's virtual logic analyser (tyeth/esp-usbip-bridge#7) on usbip-s31-d19c04 (192.168.1.134, Wi-Fi), its D3 = GPIO48 on the DUT's PWM net A0, also probed by the Siglent's C1. Checked 2026-12-03: analyser 5.00 kHz / 58.2%, scope 58.0%. depth capped at 65536 samples: over Wi-Fi USB/IP it moves ~20 KiB/s (a 4-bit capture of 65536 samples is 32 KiB, ~1.6 s), and captures over 64 KB hit a PARLIO DMA artefact still being chased. Attach first on the pytest host: usbip attach -r 192.168.1.134 -b 2-1. Merge the probe into the DUT's board entry.",
   "probes": {
     "pwm_input": { "type": "esp_usbip_bridge", "url": "http://192.168.1.134",
