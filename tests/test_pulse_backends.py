@@ -461,3 +461,37 @@ def test_missing_analyser_hint_uses_the_advertised_busid():
                            opener=_caps_opener({"logic_analyzer": {"usbip_busid": "2-3"}}))
     with pytest.raises(PulseProbeError, match=r"-b 2-3"):
         b._open()
+
+
+# --- esp-perfetto depth -------------------------------------------------------
+NO_PSRAM_META = (b"\x01ESP Perfetto Logic\x00"
+                 b"\x05" + b"0x85:ext_read_count" + b"\x00"
+                 b"\x21\x00\x00\x00\x00" b"\x23\x04\xc4\xb4\x00" b"\x00")   # 0 bytes, 80 MHz
+
+
+def test_esp_perfetto_depth_follows_its_sample_memory():
+    fake = FakePerfetto(duty=0.5, period_us=200.0, ch=0)
+    fake.meta = NO_PSRAM_META
+    b = SumpBackend({"port": "/dev/x"}, serial_factory=fake)
+    duty, period = PulseProbe(b, {"D21": 0}).measure("D21", periods=20)
+    # 0 bytes reported: its 16 KB SRAM buffer, 4-bit samples
+    assert b.depth == 16 * 1024 * 8 // 4
+    assert fake.ext <= b.depth
+    assert duty == pytest.approx(0.5, abs=0.01)
+    assert period == pytest.approx(200.0, rel=0.01)
+    # with 16 MiB of PSRAM the cap is ESP_PERFETTO_MAX_SAMPLES
+    fake2 = FakePerfetto()
+    b2 = SumpBackend({"port": "/dev/x"}, serial_factory=fake2)
+    b2.level(0)
+    assert b2.depth == 1_000_000
+
+
+def test_bridge_capability_max_samples_caps_depth():
+    feature = {"usbip_busid": "2-1", "vid_pid": "cafe:4001", "max_samples": 8192}
+    fake = FakePerfetto(duty=0.5, period_us=200.0, ch=0)
+    ports = lambda: [type("P", (), {"vid": 0xCAFE, "pid": 0x4001,
+                                    "serial_number": "s", "device": "/dev/ttyACM3"})()]
+    b = UsbipBridgeBackend({"url": "http://bridge.test"}, serial_factory=fake,
+                           list_ports=ports, opener=_caps_opener({"logic_analyzer": feature}))
+    b.level(0)
+    assert b.depth == 8192 and fake.ext <= 8192

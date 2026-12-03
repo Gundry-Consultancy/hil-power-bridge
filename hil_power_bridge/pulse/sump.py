@@ -42,6 +42,10 @@ SET_DIVIDER, SET_COUNTS, SET_FLAGS = 0x80, 0x81, 0x82
 SET_PIN_MAP, SET_READ_COUNT_EXT = 0x83, 0x85
 ESP_PERFETTO_MARK = "ext_read_count"
 ESP_PERFETTO_DEFAULT_WIDTH = 4   # its Kconfig default maps D0-D3
+# its fallback buffer when it reports no PSRAM sample memory
+ESP_PERFETTO_SRAM_BYTES = 16 * 1024
+# never ask for more than this in one capture (a 20 ms window at 50 MHz)
+ESP_PERFETTO_MAX_SAMPLES = 1_000_000
 TRIG_MASK, TRIG_VALUES, TRIG_CONFIG = 0xC0, 0xC1, 0xC2
 # flags: disable channel groups 1-3, keeping 8 channels, 1 byte a sample
 FLAGS_8CH = 0x38
@@ -186,10 +190,8 @@ class SumpBackend:
             self.max_rate_hz = float(self.max_rate_hz or meta.get(0x23)
                                      or DEFAULT_MAX_RATE_HZ)
             if self.profile == "esp_perfetto":
-                # its divider divides its max rate; its sample memory is
-                # bytes of free PSRAM, far more than a window needs
+                # its divider divides its max rate
                 self.clock_hz = float(self.clock_hz or self.max_rate_hz)
-                self.depth = int(self.depth or 1_000_000)
                 for ch, gpio in sorted(self.gpio_map.items()):
                     ser.write(bytes([SET_PIN_MAP, ch, gpio & 0xFF, 0, 0]))
                 top = max(self.gpio_map, default=ESP_PERFETTO_DEFAULT_WIDTH - 1)
@@ -197,6 +199,12 @@ class SumpBackend:
                 while width <= top:
                     width <<= 1
                 self.width = int(self.width or max(width, 1))
+                # its sample memory (key 0x21) is the free PSRAM in bytes,
+                # or 0 when it fell back to its 16 KB internal SRAM buffer
+                # (the S31, whose internal DMA RAM is also tight)
+                mem = int(meta.get(0x21) or 0) or ESP_PERFETTO_SRAM_BYTES
+                self.depth = int(self.depth or min(
+                    ESP_PERFETTO_MAX_SAMPLES, mem * 8 // self.width))
             else:
                 self.clock_hz = float(self.clock_hz or DEFAULT_CLOCK_HZ)
                 self.depth = int(self.depth or meta.get(0x21) or DEFAULT_DEPTH)

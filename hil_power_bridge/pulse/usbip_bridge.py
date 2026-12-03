@@ -13,7 +13,10 @@ advertise it in ``GET /api/capabilities`` (no auth)::
 
     features.logic_analyzer: {version, protocol: "sump", max_rate_hz,
                               channels, default_gpios, usbip_busid,
-                              vid_pid: "cafe:4001"}
+                              vid_pid: "cafe:4001", max_samples?}
+
+``max_samples`` (optional) caps one capture; otherwise the depth comes
+from the SUMP metadata's sample memory (0 means its 16 KB SRAM buffer).
 
 With both virtual devices on, the analyser takes the first virtual busid
 (2-1) and the esp-harness SCPI device the next (2-2).
@@ -104,5 +107,7 @@ class UsbipBridgeBackend(SumpBackend):
             busid = self.feature.get("usbip_busid", busid)
             if self.max_rate_hz is None and self.feature.get("max_rate_hz"):
                 self.max_rate_hz = float(self.feature["max_rate_hz"])
+            if self.depth is None and self.feature.get("max_samples"):
+                self.depth = int(self.feature["max_samples"])
         return self._explicit or find_port(vid, pid, self._serial_number,
                                            self._list_ports, busid, self.url)
